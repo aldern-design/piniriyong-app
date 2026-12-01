@@ -156,7 +156,91 @@ test('PWA end-to-end under /piniriyong-app/: tracking, deduplication, difficulty
   await page.locator('#card-pini_12 [data-action="set-difficulty"][data-difficulty="HARD"]').click();
   assert.match(await page.locator('#card-pini_12 .diff-badge').textContent(), /困难 · 自定/);
 
+  // Verify live difficulty & status filter chip counts before filtering
+  assert.deepEqual(
+    await page.locator('#difficulty-filter-row .filter-chip-count').allTextContents(),
+    ['160', '56', '75', '29']
+  );
+  assert.deepEqual(
+    await page.locator('#completion-filter-row .filter-chip-count').allTextContents(),
+    ['160', '3', '157']
+  );
+
+  // Regression check: selecting 简单 / 中等 / 困难 refreshes scope pills, scene bar, section header, status chips & top banner
+  await page.locator('[data-diff-filter="SIMPLE"]').click();
+  assert.deepEqual(
+    await page.locator('#practice-scope-tabs .scope-pill-count').allTextContents(),
+    ['56', '21', '59', '0']
+  );
+  assert.match(await page.locator('#daily-scope-caption').textContent(), /（简单）/);
+  assert.equal(await page.locator('#daily-unique-text').textContent(), '2 / 56 项');
+  assert.equal(await page.locator('#daily-reps-text').textContent(), '共 4 遍');
+  assert.equal(await page.locator('[data-scene-filter="ALL"] .scene-chip-tally').textContent(), '2/56');
+  assert.equal(await page.locator('[data-scene-filter="morning_dress"] .scene-chip-tally').textContent(), '2/4');
+  assert.equal(await page.locator('[data-scene-filter="wash_toilet"] .scene-chip-tally').textContent(), '0/5');
+  assert.equal(
+    await page.locator('#scene-morning_dress .scene-progress-pill').textContent(),
+    '已修 2 / 4 项 · 共 4 遍'
+  );
+  assert.equal(await page.locator('#scene-morning_dress .practice-card').count(), 4);
+  assert.deepEqual(
+    await page.locator('#completion-filter-row .filter-chip-count').allTextContents(),
+    ['56', '2', '54']
+  );
+
   const screenshotDir = process.env.SCREENSHOT_DIR;
+  if (screenshotDir && fs.existsSync(screenshotDir)) {
+    await page.evaluate(() => {
+      document.getElementById('toast-banner').hidden = true;
+      window.scrollTo(0, 0);
+    });
+    await page.screenshot({
+      path: path.join(screenshotDir, 'piniriyong-filter-simple.png'),
+      fullPage: false,
+    });
+  }
+
+  await page.locator('[data-diff-filter="MEDIUM"]').click();
+  assert.deepEqual(
+    await page.locator('#practice-scope-tabs .scope-pill-count').allTextContents(),
+    ['75', '15', '65', '0']
+  );
+  assert.equal(await page.locator('#daily-unique-text').textContent(), '0 / 75 项');
+  assert.equal(await page.locator('[data-scene-filter="morning_dress"] .scene-chip-tally').textContent(), '0/2');
+  assert.equal(
+    await page.locator('#scene-morning_dress .scene-progress-pill').textContent(),
+    '已修 0 / 2 项 · 共 0 遍'
+  );
+
+  await page.locator('[data-diff-filter="HARD"]').click();
+  assert.deepEqual(
+    await page.locator('#practice-scope-tabs .scope-pill-count').allTextContents(),
+    ['29', '14', '17', '1']
+  );
+  assert.equal(await page.locator('#daily-unique-text').textContent(), '1 / 29 项');
+  assert.equal(await page.locator('#daily-reps-text').textContent(), '共 21 遍');
+  assert.equal(
+    await page.locator('#scene-wash_toilet .scene-progress-pill').textContent(),
+    '已修 1 / 1 项 · 共 21 遍'
+  );
+
+  // Combine scene filter (晨起著衣) + 困难
+  await page.locator('[data-scene-filter="morning_dress"]').click();
+  assert.match(await page.locator('#daily-scope-caption').textContent(), /（困难 · 晨起著衣）/);
+  assert.equal(await page.locator('#daily-unique-text').textContent(), '0 / 4 项');
+  assert.deepEqual(
+    await page.locator('#difficulty-filter-row .filter-chip-count').allTextContents(),
+    ['10', '4', '2', '4']
+  );
+
+  // Reset filters back to ALL
+  await page.locator('#reset-filters-btn').click();
+  assert.deepEqual(
+    await page.locator('#practice-scope-tabs .scope-pill-count').allTextContents(),
+    ['160', '50', '141', '1']
+  );
+  assert.equal(await page.locator('#daily-unique-text').textContent(), '3 / 160 项');
+
   if (screenshotDir && fs.existsSync(screenshotDir)) {
     await page.locator('#card-pini_01 [data-action="toggle-detail"]').click();
     await page.evaluate(() => {

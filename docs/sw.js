@@ -1,4 +1,4 @@
-const CACHE_NAME = 'piniriyong-pwa-v1';
+const CACHE_NAME = 'piniriyong-pwa-v2';
 
 const SHELL_FILES = [
   './',

@@ -13,6 +13,7 @@ import {
   mutateCountByDelta,
   setExactEffectiveCount,
   computeDailyOverview,
+  computeFilteredPracticeCounts,
   buildReport,
   encodeBackup,
   decodeBackup,
@@ -203,4 +204,93 @@ test('Android-compatible pini_riyong_backup_v1 JSON export/import round-trips cl
   assert.equal(replaced.preferences.pini_03, undefined);
 
   assert.throws(() => decodeBackup('{"schema":"wrong_v1"}', catalog), /不支持的备份格式/);
+});
+
+test('dynamic filter counts recalculate across scopes, scenes, difficulty/status chips, and banner', () => {
+  const dateStr = '2026-12-01';
+  const logsByDate = {
+    [dateStr]: {
+      pini_01: 1, // SIMPLE, morning_dress
+      pini_03: 3, // SIMPLE, morning_dress
+      pini_12: 21, // default SIMPLE -> overridden to HARD below, wash_toilet
+    },
+  };
+  const preferences = {
+    pini_12: { customDifficulty: 'HARD', isFavorite: true },
+  };
+
+  // Baseline (all filters = ALL)
+  const base = computeFilteredPracticeCounts(
+    catalog,
+    'UNIFIED_160',
+    dateStr,
+    { query: '', category: 'ALL', difficulty: 'ALL', completion: 'ALL' },
+    logsByDate,
+    preferences
+  );
+  assert.deepEqual(base.scopeCounts, {
+    UNIFIED_160: 160,
+    PINI_50: 50,
+    JINGXING_141: 141,
+    FAVORITES: 1,
+  });
+  assert.deepEqual(base.difficultyCounts, {
+    ALL: 160,
+    SIMPLE: 56,
+    MEDIUM: 75,
+    HARD: 29,
+  });
+  assert.deepEqual(base.completionCounts, {
+    ALL: 160,
+    DONE: 3,
+    TODO: 157,
+  });
+
+  // Difficulty = SIMPLE
+  const simple = computeFilteredPracticeCounts(
+    catalog,
+    'UNIFIED_160',
+    dateStr,
+    { query: '', category: 'ALL', difficulty: 'SIMPLE', completion: 'ALL' },
+    logsByDate,
+    preferences
+  );
+  assert.deepEqual(simple.scopeCounts, {
+    UNIFIED_160: 56,
+    PINI_50: 21,
+    JINGXING_141: 59,
+    FAVORITES: 0,
+  });
+  assert.equal(simple.bannerSummary.practicedItems, 2);
+  assert.equal(simple.bannerSummary.totalItems, 56);
+  assert.equal(simple.bannerSummary.totalRepetitions, 4);
+  assert.equal(simple.sceneOverview.totalItems, 56);
+  assert.equal(
+    simple.sceneOverview.scenes.reduce((acc, s) => acc + s.totalItems, 0),
+    56
+  );
+
+  // Difficulty = SIMPLE + Scene = morning_dress
+  const simpleMorning = computeFilteredPracticeCounts(
+    catalog,
+    'UNIFIED_160',
+    dateStr,
+    { query: '', category: 'morning_dress', difficulty: 'SIMPLE', completion: 'ALL' },
+    logsByDate,
+    preferences
+  );
+  assert.equal(simpleMorning.bannerSummary.practicedItems, 2);
+  assert.equal(simpleMorning.bannerSummary.totalItems, 4);
+  assert.equal(simpleMorning.bannerSummary.totalRepetitions, 4);
+  assert.deepEqual(simpleMorning.difficultyCounts, {
+    ALL: 10,
+    SIMPLE: 4,
+    MEDIUM: 2,
+    HARD: 4,
+  });
+  assert.deepEqual(simpleMorning.completionCounts, {
+    ALL: 4,
+    DONE: 2,
+    TODO: 2,
+  });
 });

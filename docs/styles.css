@@ -624,6 +624,9 @@ button {
 }
 
 .filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
   border: 1px solid var(--border);
   background: var(--surface-warm);
   color: var(--ink-secondary);
@@ -631,6 +634,17 @@ button {
   padding: 0.22rem 0.64rem;
   font-size: 0.78rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-chip-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.76;
+}
+
+.filter-chip.is-active .filter-chip-count {
+  opacity: 0.96;
 }
 
 .filter-chip.is-active {
@@ -683,6 +697,10 @@ html[data-theme="dark"] .filter-chip.diff-hard.is-active {
   padding: 0.34rem 0.72rem;
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+.scene-chip.is-empty:not(.is-active) {
+  opacity: 0.52;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
 }

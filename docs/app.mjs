@@ -18,13 +18,13 @@ import {
   effectiveCountOnDate,
   mutateCountByDelta,
   setExactEffectiveCount,
-  filterPracticeItems,
-  computeDailyOverview,
+  summarizeItemsOnDate,
+  computeFilteredPracticeCounts,
   buildReport,
   encodeBackup,
   decodeBackup,
   applyBackupSnapshot,
-} from './core.mjs';
+} from './core.mjs?v=2';
 
 const STORAGE_KEY = 'piniriyong.state.v1';
 const SCENE_NUMERALS = ['壹', '贰', '叁', '肆', '伍', '陆', '柒'];
@@ -236,16 +236,15 @@ function switchTab(tabId) {
 }
 
 /* ==================== TAB 1: Daily Practice View ==================== */
-function renderScopePills() {
+function renderScopePills(scopeCounts) {
   const root = document.getElementById('practice-scope-tabs');
   if (!root || !state.catalog) return;
-  const favCount = itemsForScope(state.catalog, 'FAVORITES', state.preferences).length;
 
   const entries = [
-    { id: 'UNIFIED_160', label: '全部去重', count: 160 },
-    { id: 'PINI_50', label: '毗尼日用', count: 50 },
-    { id: 'JINGXING_141', label: '华严净行品', count: 141 },
-    { id: 'FAVORITES', label: '已收藏', count: favCount },
+    { id: 'UNIFIED_160', label: '全部去重', count: scopeCounts.UNIFIED_160 ?? 0 },
+    { id: 'PINI_50', label: '毗尼日用', count: scopeCounts.PINI_50 ?? 0 },
+    { id: 'JINGXING_141', label: '华严净行品', count: scopeCounts.JINGXING_141 ?? 0 },
+    { id: 'FAVORITES', label: '已收藏', count: scopeCounts.FAVORITES ?? 0 },
   ];
 
   root.innerHTML = entries
@@ -265,7 +264,28 @@ function renderScopePills() {
     .join('');
 }
 
-function renderDateBanner(overview) {
+function buildActiveFilterCaptionSuffix() {
+  const parts = [];
+  if (state.filters.difficulty !== 'ALL' && DIFFICULTIES[state.filters.difficulty]) {
+    parts.push(DIFFICULTIES[state.filters.difficulty].label);
+  }
+  if (state.filters.category !== 'ALL' && state.catalog) {
+    const cat = state.catalog.categoryById.get(state.filters.category);
+    if (cat) parts.push(cat.name);
+  }
+  if (state.filters.completion === 'DONE') {
+    parts.push('已修');
+  } else if (state.filters.completion === 'TODO') {
+    parts.push('未修');
+  }
+  const q = (state.filters.query || '').trim();
+  if (q) {
+    parts.push(`「${q.length > 8 ? `${q.slice(0, 8)}…` : q}」`);
+  }
+  return parts.length > 0 ? `（${parts.join(' · ')}）` : '';
+}
+
+function renderDateBanner(bannerSummary) {
   state.today = todayLocalISO();
   const picker = document.getElementById('date-picker');
   if (picker && picker.value !== state.selectedDate) {
@@ -282,27 +302,28 @@ function renderDateBanner(overview) {
 
   const scopeCaption = document.getElementById('daily-scope-caption');
   if (scopeCaption) {
-    scopeCaption.textContent = state.selectedDate === state.today ? '今日已修' : '当日已修';
+    const baseLabel = state.selectedDate === state.today ? '今日已修' : '当日已修';
+    scopeCaption.textContent = `${baseLabel}${buildActiveFilterCaptionSuffix()}`;
   }
 
   const uniqueText = document.getElementById('daily-unique-text');
   if (uniqueText) {
-    uniqueText.textContent = `${overview.practicedItems} / ${overview.totalItems} 项`;
+    uniqueText.textContent = `${bannerSummary.practicedItems} / ${bannerSummary.totalItems} 项`;
   }
 
   const repsText = document.getElementById('daily-reps-text');
   if (repsText) {
-    repsText.textContent = `共 ${overview.totalRepetitions} 遍`;
+    repsText.textContent = `共 ${bannerSummary.totalRepetitions} 遍`;
   }
 
   const fill = document.getElementById('daily-progress-fill');
   if (fill) {
-    const pct = Math.min(100, Math.round(overview.coverageFraction * 1000) / 10);
+    const pct = Math.min(100, Math.round(bannerSummary.coverageFraction * 1000) / 10);
     fill.style.width = `${pct}%`;
   }
 }
 
-function renderFilterChipsState() {
+function renderFilterChipsState(difficultyCounts, completionCounts) {
   const searchInput = document.getElementById('search-input');
   if (searchInput && searchInput.value !== state.filters.query) {
     searchInput.value = state.filters.query;
@@ -318,15 +339,37 @@ function renderFilterChipsState() {
   const resetBtn = document.getElementById('reset-filters-btn');
   if (resetBtn) resetBtn.hidden = !hasAnyFilter;
 
+  const diffLabels = {
+    ALL: '全部',
+    SIMPLE: DIFFICULTIES.SIMPLE.label,
+    MEDIUM: DIFFICULTIES.MEDIUM.label,
+    HARD: DIFFICULTIES.HARD.label,
+  };
   document.querySelectorAll('[data-diff-filter]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.diffFilter === state.filters.difficulty);
+    const key = btn.dataset.diffFilter;
+    const isAct = key === state.filters.difficulty;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    const c = difficultyCounts?.[key] ?? 0;
+    btn.innerHTML = `<span class="filter-chip-label">${escapeHtml(diffLabels[key] || key)}</span><span class="filter-chip-count">${c}</span>`;
   });
+
+  const compLabels = {
+    ALL: '全部',
+    DONE: '已修',
+    TODO: '未修',
+  };
   document.querySelectorAll('[data-comp-filter]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.compFilter === state.filters.completion);
+    const key = btn.dataset.compFilter;
+    const isAct = key === state.filters.completion;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    const c = completionCounts?.[key] ?? 0;
+    btn.innerHTML = `<span class="filter-chip-label">${escapeHtml(compLabels[key] || key)}</span><span class="filter-chip-count">${c}</span>`;
   });
 }
 
-function renderSceneJumpBar(overview) {
+function renderSceneJumpBar(sceneOverview) {
   const bar = document.getElementById('scene-jump-bar');
   if (!bar) return;
 
@@ -335,26 +378,29 @@ function renderSceneJumpBar(overview) {
       type="button"
       class="scene-chip ${state.filters.category === 'ALL' ? 'is-active' : ''}"
       data-scene-filter="ALL"
+      aria-pressed="${state.filters.category === 'ALL' ? 'true' : 'false'}"
     >
       <span>全部七境</span>
-      <span class="scene-chip-tally">${overview.practicedItems}/${overview.totalItems}</span>
+      <span class="scene-chip-tally">${sceneOverview.practicedItems}/${sceneOverview.totalItems}</span>
     </button>
   `;
 
-  const sceneChips = overview.scenes
-    .filter((s) => s.totalItems > 0)
-    .map(
-      (s) => `
+  const sceneChips = sceneOverview.scenes
+    .map((s) => {
+      const isAct = state.filters.category === s.category.id;
+      const isEmpty = s.totalItems === 0;
+      return `
       <button
         type="button"
-        class="scene-chip ${state.filters.category === s.category.id ? 'is-active' : ''}"
+        class="scene-chip ${isAct ? 'is-active' : ''} ${isEmpty ? 'is-empty' : ''}"
         data-scene-filter="${escapeHtml(s.category.id)}"
+        aria-pressed="${isAct ? 'true' : 'false'}"
       >
         <span>${escapeHtml(s.category.name)}</span>
         <span class="scene-chip-tally">${s.practicedItems}/${s.totalItems}</span>
       </button>
-    `
-    )
+    `;
+    })
     .join('');
 
   bar.innerHTML = allChip + sceneChips;
@@ -511,29 +557,23 @@ function buildPracticeCardHtml(item, dayCounts) {
 function renderPracticeView() {
   if (!state.catalog) return;
 
-  const overview = computeDailyOverview(
+  const scopeItems = itemsForScope(state.catalog, state.scope, state.preferences);
+  const dayCounts = state.logsByDate[state.selectedDate] || {};
+  const counts = computeFilteredPracticeCounts(
     state.catalog,
     state.scope,
     state.selectedDate,
+    state.filters,
     state.logsByDate,
     state.preferences
   );
 
-  renderDateBanner(overview);
-  renderScopePills();
-  renderFilterChipsState();
-  renderSceneJumpBar(overview);
+  renderDateBanner(counts.bannerSummary);
+  renderScopePills(counts.scopeCounts);
+  renderFilterChipsState(counts.difficultyCounts, counts.completionCounts);
+  renderSceneJumpBar(counts.sceneOverview);
 
-  const scopeItems = itemsForScope(state.catalog, state.scope, state.preferences);
-  const dayCounts = state.logsByDate[state.selectedDate] || {};
-  const filtered = filterPracticeItems(
-    state.catalog,
-    scopeItems,
-    state.filters,
-    dayCounts,
-    state.preferences
-  );
-
+  const filtered = counts.filteredItems;
   state.visibleItemIds = filtered.map((it) => it.id);
 
   const listRoot = document.getElementById('practice-list-root');
@@ -563,10 +603,7 @@ function renderPracticeView() {
     .map((cat, idx) => {
       const catItems = filtered.filter((it) => it.category === cat.id);
       if (catItems.length === 0) return '';
-      const sceneOverview = overview.scenes.find((s) => s.category.id === cat.id);
-      const practiced = sceneOverview ? sceneOverview.practicedItems : 0;
-      const total = sceneOverview ? sceneOverview.totalItems : catItems.length;
-      const reps = sceneOverview ? sceneOverview.totalRepetitions : 0;
+      const catStats = summarizeItemsOnDate(catItems, dayCounts);
 
       return `
         <section class="scene-section" id="scene-${escapeHtml(cat.id)}" data-scene-section="${escapeHtml(cat.id)}">
@@ -576,7 +613,7 @@ function renderPracticeView() {
               <h2 class="scene-title">${escapeHtml(cat.name)}</h2>
               <span class="scene-subtitle">${escapeHtml(cat.subtitle)}</span>
             </div>
-            <span class="scene-progress-pill">已修 ${practiced} / ${total} 项 · 共 ${reps} 遍</span>
+            <span class="scene-progress-pill">已修 ${catStats.practicedItems} / ${catStats.totalItems} 项 · 共 ${catStats.totalRepetitions} 遍</span>
           </header>
           <div class="cards-grid">
             ${catItems.map((it) => buildPracticeCardHtml(it, dayCounts)).join('')}
@@ -1050,6 +1087,15 @@ async function refreshStoragePersistUI() {
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    if (hadController) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloading) return;
+        reloading = true;
+        window.location.reload();
+      });
+    }
     const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
     if (reg.installing) {
       reg.installing.addEventListener('statechange', () => {

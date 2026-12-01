@@ -366,47 +366,148 @@ export function filterPracticeItems(catalog, scopeItems, filters = {}, dayCounts
   });
 }
 
-export function computeDailyOverview(catalog, scope, dateStr, logsByDate = {}, preferences = {}) {
-  const scopeItems = itemsForScope(catalog, scope, preferences);
-  const dayCounts = logsByDate[dateStr] || {};
-
+export function summarizeItemsOnDate(items, dayCounts = {}) {
   let practicedItems = 0;
   let totalRepetitions = 0;
-  for (const item of scopeItems) {
+  for (const item of items) {
     const c = effectiveCountOnDate(item, dayCounts);
     if (c > 0) {
       practicedItems += 1;
       totalRepetitions += c;
     }
   }
+  return {
+    totalItems: items.length,
+    practicedItems,
+    totalRepetitions,
+    coverageFraction: items.length > 0 ? practicedItems / items.length : 0,
+  };
+}
+
+export function computeDailyOverview(
+  catalog,
+  scope,
+  dateStr,
+  logsByDate = {},
+  preferences = {},
+  filters = {}
+) {
+  const rawScopeItems = itemsForScope(catalog, scope, preferences);
+  const dayCounts = logsByDate[dateStr] || {};
+  const hasSubFilter =
+    Boolean((filters.query || '').trim()) ||
+    (filters.difficulty && filters.difficulty !== 'ALL') ||
+    (filters.completion && filters.completion !== 'ALL');
+
+  const scopeItems = hasSubFilter
+    ? filterPracticeItems(
+        catalog,
+        rawScopeItems,
+        {
+          query: filters.query || '',
+          category: 'ALL',
+          difficulty: filters.difficulty || 'ALL',
+          completion: filters.completion || 'ALL',
+        },
+        dayCounts,
+        preferences
+      )
+    : rawScopeItems;
+
+  const overall = summarizeItemsOnDate(scopeItems, dayCounts);
 
   const scenes = catalog.categories.map((cat) => {
     const catItems = scopeItems.filter((it) => it.category === cat.id);
-    let catPracticed = 0;
-    let catReps = 0;
-    for (const it of catItems) {
-      const c = effectiveCountOnDate(it, dayCounts);
-      if (c > 0) {
-        catPracticed += 1;
-        catReps += c;
-      }
-    }
     return {
       category: cat,
-      totalItems: catItems.length,
-      practicedItems: catPracticed,
-      totalRepetitions: catReps,
+      ...summarizeItemsOnDate(catItems, dayCounts),
     };
   });
 
   return {
     date: dateStr,
     scope,
-    totalItems: scopeItems.length,
-    practicedItems,
-    totalRepetitions,
-    coverageFraction: scopeItems.length > 0 ? practicedItems / scopeItems.length : 0,
+    ...overall,
     scenes,
+  };
+}
+
+export function computeFilteredPracticeCounts(
+  catalog,
+  scope,
+  dateStr,
+  filters = {},
+  logsByDate = {},
+  preferences = {}
+) {
+  const dayCounts = logsByDate[dateStr] || {};
+  const query = filters.query || '';
+  const category = filters.category || 'ALL';
+  const difficulty = filters.difficulty || 'ALL';
+  const completion = filters.completion || 'ALL';
+
+  const scopeCounts = {};
+  for (const sId of ['UNIFIED_160', 'PINI_50', 'JINGXING_141', 'FAVORITES']) {
+    const rawItems = itemsForScope(catalog, sId, preferences);
+    scopeCounts[sId] = filterPracticeItems(
+      catalog,
+      rawItems,
+      { query, category: 'ALL', difficulty, completion },
+      dayCounts,
+      preferences
+    ).length;
+  }
+
+  const scopeItems = itemsForScope(catalog, scope, preferences);
+
+  const difficultyCounts = {};
+  for (const diffKey of ['ALL', 'SIMPLE', 'MEDIUM', 'HARD']) {
+    difficultyCounts[diffKey] = filterPracticeItems(
+      catalog,
+      scopeItems,
+      { query, category, difficulty: diffKey, completion },
+      dayCounts,
+      preferences
+    ).length;
+  }
+
+  const completionCounts = {};
+  for (const compKey of ['ALL', 'DONE', 'TODO']) {
+    completionCounts[compKey] = filterPracticeItems(
+      catalog,
+      scopeItems,
+      { query, category, difficulty, completion: compKey },
+      dayCounts,
+      preferences
+    ).length;
+  }
+
+  const sceneOverview = computeDailyOverview(
+    catalog,
+    scope,
+    dateStr,
+    logsByDate,
+    preferences,
+    { query, difficulty, completion }
+  );
+
+  const filteredItems = filterPracticeItems(
+    catalog,
+    scopeItems,
+    { query, category, difficulty, completion },
+    dayCounts,
+    preferences
+  );
+
+  const bannerSummary = summarizeItemsOnDate(filteredItems, dayCounts);
+
+  return {
+    scopeCounts,
+    difficultyCounts,
+    completionCounts,
+    sceneOverview,
+    filteredItems,
+    bannerSummary,
   };
 }
 
