@@ -1,0 +1,13 @@
+{
+  "name": "piniriyong-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "毗尼日用修行 — 《毗尼日用切要》50则与《华严经·净行品》141愿日常修持追踪与统计离线网页版 (PWA)",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.2"
+  }
+}

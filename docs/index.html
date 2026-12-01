@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#3a2d24" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="毗尼日用" />
+  <meta name="description" content="《毗尼日用切要》50则与《华严经·净行品》141愿日常修持记录、难度分级与近7天/月/年统计报告，支持离线使用与JSON备份。" />
+  <title>毗尼日用修行 · 座下历缘对境日常偈咒修持</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('piniriyong.state.v1');
+        var parsed = raw ? JSON.parse(raw) : {};
+        var pref = parsed.themeMode || 'light';
+        var resolved = pref === 'auto'
+          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : pref;
+        document.documentElement.dataset.theme = resolved;
+        if (parsed.verseFontSize && Number(parsed.verseFontSize) >= 15 && Number(parsed.verseFontSize) <= 32) {
+          document.documentElement.style.setProperty('--verse-size', Number(parsed.verseFontSize) + 'px');
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <header class="masthead">
+      <div class="masthead-inner">
+        <div class="brand-row">
+          <div class="brand-identity">
+            <span class="cinnabar-seal" aria-hidden="true"><span>毗尼</span><span>日用</span></span>
+            <div class="brand-titles">
+              <h1 class="brand-title">毗尼日用修行</h1>
+              <p class="brand-subtitle">座下历缘对境 · 《毗尼日用》50则与《华严净行品》141愿</p>
+            </div>
+          </div>
+
+          <div class="utility-bar" aria-label="显示与离线设置">
+            <div class="font-stepper" role="group" aria-label="偈颂字号调节">
+              <button type="button" class="util-btn" id="font-dec" title="缩小偈颂字号" aria-label="缩小字号">字 −</button>
+              <span class="font-readout" id="font-size-label" aria-live="polite">20px</span>
+              <button type="button" class="util-btn" id="font-inc" title="放大偈颂字号" aria-label="放大字号">字 ＋</button>
+            </div>
+
+            <div class="theme-segmented" role="group" aria-label="主题色彩模式">
+              <button type="button" class="theme-btn" data-theme-mode="light" aria-pressed="true">宣纸</button>
+              <button type="button" class="theme-btn" data-theme-mode="dark" aria-pressed="false">禅夜</button>
+              <button type="button" class="theme-btn" data-theme-mode="auto" aria-pressed="false">自动</button>
+            </div>
+
+            <button type="button" class="offline-pill" id="offline-pill" title="查看离线缓存与备份状态">
+              <span class="offline-dot" id="offline-dot" aria-hidden="true"></span>
+              <span id="offline-pill-text">离线准备中</span>
+            </button>
+          </div>
+        </div>
+
+        <nav class="primary-tabs" role="tablist" aria-label="主功能导航">
+          <button
+            type="button"
+            role="tab"
+            id="tab-btn-practice"
+            class="primary-tab is-active"
+            data-tab="practice"
+            aria-selected="true"
+            aria-controls="panel-practice"
+          >
+            <span class="tab-kicker">壹</span>
+            <span>座下日用</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-btn-report"
+            class="primary-tab"
+            data-tab="report"
+            aria-selected="false"
+            aria-controls="panel-report"
+          >
+            <span class="tab-kicker">贰</span>
+            <span>统计报告</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-btn-backup"
+            class="primary-tab"
+            data-tab="backup"
+            aria-selected="false"
+            aria-controls="panel-backup"
+          >
+            <span class="tab-kicker">叁</span>
+            <span>离线与备份</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="main-stage">
+      <!-- ==================== TAB 1: 座下日用 ==================== -->
+      <section
+        id="panel-practice"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-btn-practice"
+      >
+        <div class="sutra-banner">
+          <div class="date-bar">
+            <div class="date-nav-group">
+              <button type="button" class="ghost-btn" id="date-prev" aria-label="前一日">◀ 前一日</button>
+              <label class="date-picker-wrap" for="date-picker">
+                <input type="date" id="date-picker" class="date-input" aria-label="选择修持日期" />
+                <span class="date-human" id="date-human-label">加载日期中…</span>
+              </label>
+              <button type="button" class="ghost-btn" id="date-next" aria-label="后一日">后一日 ▶</button>
+              <button type="button" class="accent-outline-btn" id="date-today" hidden>回到今天</button>
+            </div>
+
+            <div class="daily-tally" id="daily-tally" aria-live="polite">
+              <div class="tally-stat">
+                <span class="tally-label" id="daily-scope-caption">当日已修</span>
+                <strong class="tally-value" id="daily-unique-text">0 / 160 项</strong>
+              </div>
+              <span class="tally-divider" aria-hidden="true">·</span>
+              <div class="tally-stat">
+                <span class="tally-label">累计持诵</span>
+                <strong class="tally-value accent" id="daily-reps-text">共 0 遍</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="progress-rail" aria-hidden="true">
+            <div class="progress-fill" id="daily-progress-fill" style="width: 0%"></div>
+          </div>
+          <p class="contemplation-motto">
+            <span>座下用功要旨：</span>初借善愿摄心，对境免落无记；久则返照能作能语之心，体自空寂。
+          </p>
+        </div>
+
+        <!-- Scope Selector Pills -->
+        <div class="scope-strip" id="practice-scope-tabs" role="group" aria-label="典籍范围切换"></div>
+
+        <!-- Search & Filter Controls -->
+        <div class="filter-panel">
+          <div class="search-row">
+            <div class="search-box">
+              <span class="search-glyph" aria-hidden="true">⌕</span>
+              <input
+                type="search"
+                id="search-input"
+                class="search-input"
+                placeholder="搜索偈颂、缘境、真言、编号（如：洗面、五观、睡眠、#12）…"
+                autocomplete="off"
+                aria-label="搜索偈咒条目"
+              />
+              <button type="button" class="clear-search-btn" id="search-clear" hidden aria-label="清空搜索">清空</button>
+            </div>
+
+            <button type="button" class="ghost-btn reset-filters-btn" id="reset-filters-btn" hidden>
+              重置筛选
+            </button>
+          </div>
+
+          <div class="filter-chips-grid">
+            <div class="chip-row" id="difficulty-filter-row" role="group" aria-label="按难度筛选">
+              <span class="chip-row-label">难度：</span>
+              <button type="button" class="filter-chip is-active" data-diff-filter="ALL">全部</button>
+              <button type="button" class="filter-chip diff-simple" data-diff-filter="SIMPLE">简单</button>
+              <button type="button" class="filter-chip diff-medium" data-diff-filter="MEDIUM">中等</button>
+              <button type="button" class="filter-chip diff-hard" data-diff-filter="HARD">困难</button>
+            </div>
+
+            <div class="chip-row" id="completion-filter-row" role="group" aria-label="按修持状态筛选">
+              <span class="chip-row-label">状态：</span>
+              <button type="button" class="filter-chip is-active" data-comp-filter="ALL">全部</button>
+              <button type="button" class="filter-chip" data-comp-filter="DONE">已修</button>
+              <button type="button" class="filter-chip" data-comp-filter="TODO">未修</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7 Daily-Life Scenes Jump & Filter Bar -->
+        <div class="scene-jump-bar" id="scene-jump-bar" role="group" aria-label="七大日常场景分组导航"></div>
+
+        <!-- Grouped Practice Cards -->
+        <div id="practice-list-root" class="practice-groups" aria-live="polite">
+          <div class="loading-card">正在载入《毗尼日用切要》与《华严经·净行品》典籍目录…</div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: 统计报告 ==================== -->
+      <section
+        id="panel-report"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-btn-report"
+        hidden
+      >
+        <div class="report-toolbar-card">
+          <div class="report-controls-row">
+            <div class="window-switcher" id="report-window-tabs" role="group" aria-label="统计周期选择">
+              <button type="button" class="window-btn is-active" data-window="DAYS_7">近7天</button>
+              <button type="button" class="window-btn" data-window="DAYS_30">近30天 · 本月</button>
+              <button type="button" class="window-btn" data-window="YEAR_365">近一年 · 本年</button>
+            </div>
+
+            <div class="report-scope-switcher" id="report-scope-tabs" role="group" aria-label="统计范围选择"></div>
+          </div>
+
+          <div class="report-meta-line">
+            <span id="report-range-summary">统计区间加载中…</span>
+            <button type="button" class="accent-outline-btn" id="report-anchor-today" hidden>
+              回到今日基准
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="kpi-grid" id="report-kpi-grid"></div>
+
+        <!-- Trend Bar Chart -->
+        <article class="report-section-card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title" id="trend-card-title">修持趋势图</h2>
+              <p class="section-subtitle" id="trend-card-subtitle">点击或悬停柱条查看单日/单月明细</p>
+            </div>
+            <div class="chart-readout" id="trend-readout" aria-live="polite"></div>
+          </div>
+          <div class="trend-chart-wrap" id="trend-chart-root"></div>
+        </article>
+
+        <!-- 30-day Mindfulness Heatmap -->
+        <article class="report-section-card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">近30日正念热力图</h2>
+              <p class="section-subtitle">逐日持诵密度一览 · 轻点方格可查看并跳转至当日</p>
+            </div>
+            <div class="heatmap-legend" aria-label="热力图图例">
+              <span>少</span>
+              <i class="hm-swatch lv-0"></i>
+              <i class="hm-swatch lv-1"></i>
+              <i class="hm-swatch lv-2"></i>
+              <i class="hm-swatch lv-3"></i>
+              <i class="hm-swatch lv-4"></i>
+              <span>多</span>
+            </div>
+          </div>
+          <div class="heatmap-grid" id="heatmap-grid"></div>
+          <div class="heatmap-footer" id="heatmap-footer"></div>
+        </article>
+
+        <!-- Difficulty & 7 Scenes Breakdown -->
+        <div class="report-two-col">
+          <article class="report-section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">难度分级统计</h2>
+                <p class="section-subtitle">简单 · 中等 · 困难（自动同步个人自定义难度）</p>
+              </div>
+            </div>
+            <div class="breakdown-list" id="difficulty-breakdown-root"></div>
+          </article>
+
+          <article class="report-section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">七大日常场景分布</h2>
+                <p class="section-subtitle">轻点任意场景可直达该组日常偈咒</p>
+              </div>
+            </div>
+            <div class="breakdown-list" id="scene-breakdown-root"></div>
+          </article>
+        </div>
+
+        <!-- Top Practiced & Unpracticed Suggestions -->
+        <div class="report-two-col">
+          <article class="report-section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">本期常修偈咒</h2>
+                <p class="section-subtitle">按周期内累计修持遍数排序</p>
+              </div>
+            </div>
+            <div class="insight-list" id="top-items-root"></div>
+          </article>
+
+          <article class="report-section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">待熏修建议</h2>
+                <p class="section-subtitle">优先推荐已收藏与日常简单易行之缘境</p>
+              </div>
+            </div>
+            <div class="insight-list" id="unpracticed-items-root"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: 离线与备份 ==================== -->
+      <section
+        id="panel-backup"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-btn-backup"
+        hidden
+      >
+        <div class="backup-two-col">
+          <article class="report-section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">导出 JSON 备份</h2>
+                <p class="section-subtitle">
+                  采用统一 <code>pini_riyong_backup_v1</code> 格式，可与 Android《毗尼日用修行》原生应用双向互通迁移。
+                </p>
+              </div>
+            </div>
+            <div class="local-data-summary" id="backup-summary-box"></div>
+            <div class="backup-btn-row">
+              <button type="button" class="primary-action-btn" id="btn-export-json">
+                导出 JSON 备份文件
+              </button>
+              <button type="button" class="ghost-btn" id="btn-copy-json">
+                复制备份 JSON
+              </button>
+            </div>
+          </article>
+
+          <article class="report-section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">导入恢复备份</h2>
+                <p class="section-subtitle">支持合并去重取大值、合并累加或完整覆盖替换，导入前自动校验格式。</p>
+              </div>
+            </div>
+
+            <fieldset class="import-mode-fieldset">
+              <legend>选择恢复方式</legend>
+              <label class="radio-option">
+                <input type="radio" name="import-mode" value="merge_max" checked />
+                <span>
+                  <strong>合并去重（取较大值 · 推荐）</strong>
+                  <small>同一日期同一条目保留较大修持次数，合并星标收藏与个人难度。</small>
+                </span>
+              </label>
+              <label class="radio-option">
+                <input type="radio" name="import-mode" value="merge_add" />
+                <span>
+                  <strong>合并累加（次数相加）</strong>
+                  <small>将备份中的同日同项修持次数累加至本机现有记录。</small>
+                </span>
+              </label>
+              <label class="radio-option">
+                <input type="radio" name="import-mode" value="replace" />
+                <span>
+                  <strong>覆盖替换（清空后恢复）</strong>
+                  <small>以备份文件完整替换当前浏览器的修持记录与偏好设置。</small>
+                </span>
+              </label>
+            </fieldset>
+
+            <div class="backup-btn-row">
+              <label class="primary-action-btn file-trigger-label" for="import-file-input">
+                选择备份 .json 文件导入
+              </label>
+              <input
+                type="file"
+                id="import-file-input"
+                accept=".json,application/json"
+                class="sr-only-input"
+              />
+            </div>
+
+            <details class="paste-backup-details">
+              <summary>或直接粘贴备份 JSON 文本恢复</summary>
+              <textarea
+                id="import-json-textarea"
+                class="backup-textarea"
+                rows="5"
+                placeholder='在此粘贴 {"schema":"pini_riyong_backup_v1", ...} 内容'
+                aria-label="粘贴备份 JSON 文本"
+              ></textarea>
+              <button type="button" class="accent-outline-btn" id="btn-import-text">
+                校验并导入粘贴内容
+              </button>
+            </details>
+
+            <div id="backup-feedback" class="backup-feedback" role="status" aria-live="polite" hidden></div>
+          </article>
+        </div>
+
+        <div class="backup-two-col">
+          <article class="report-section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">离线缓存与本机存储状态</h2>
+                <p class="section-subtitle">零外部字体、零第三方追踪，首次打开后即可在飞行模式下完整使用。</p>
+              </div>
+            </div>
+            <ul class="status-checklist">
+              <li>
+                <span>离线应用外壳与 160 项典籍数据：</span>
+                <strong id="sw-detail-status">正在检测…</strong>
+              </li>
+              <li>
+                <span>浏览器持久存储保护（防自动清理）：</span>
+                <strong id="persist-detail-status">正在检测…</strong>
+              </li>
+              <li>
+                <span>典籍校勘来源：</span>
+                <strong>CBETA X60n1115《毗尼日用切要》· T10n0279《华严经·净行品》</strong>
+              </li>
+            </ul>
+            <div class="backup-btn-row">
+              <button type="button" class="ghost-btn" id="btn-refresh-cache">检查 / 刷新离线缓存</button>
+              <button type="button" class="ghost-btn" id="btn-request-persist">申请持久存储保护</button>
+            </div>
+          </article>
+
+          <article class="report-section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">安装到手机主屏幕（PWA）</h2>
+                <p class="section-subtitle">像原生应用一样全屏秒开、离线随身修持</p>
+              </div>
+            </div>
+            <div class="install-guides">
+              <div class="install-box">
+                <h3>iPhone / iPad（Safari）</h3>
+                <ol>
+                  <li>用 Safari 打开本页，等待右上角显示「可离线」。</li>
+                  <li>轻点浏览器底部<strong>「分享」</strong>图标（方框向上箭头）。</li>
+                  <li>向下滑动选择<strong>「添加到主屏幕」</strong>并点击添加。</li>
+                </ol>
+              </div>
+              <div class="install-box">
+                <h3>Android（Chrome / Edge）</h3>
+                <ol>
+                  <li>轻点浏览器右上角菜单<strong>「⋮」</strong>。</li>
+                  <li>选择<strong>「安装应用」</strong>或<strong>「添加到主屏幕」</strong>。</li>
+                  <li>若同时使用 Android 原生版 APK，可通过上方 JSON 备份随时互导数据。</li>
+                </ol>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Portrait Bottom Tabbar -->
+    <nav class="mobile-tabbar" aria-label="底部快捷导航">
+      <button type="button" class="mobile-tab is-active" data-tab="practice">
+        <span class="m-glyph" aria-hidden="true">钵</span>
+        <span>座下日用</span>
+      </button>
+      <button type="button" class="mobile-tab" data-tab="report">
+        <span class="m-glyph" aria-hidden="true">观</span>
+        <span>统计报告</span>
+      </button>
+      <button type="button" class="mobile-tab" data-tab="backup">
+        <span class="m-glyph" aria-hidden="true">藏</span>
+        <span>离线备份</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== Custom Count Modal ==================== -->
+  <div
+    id="custom-count-modal"
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="custom-modal-title"
+    hidden
+  >
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <span class="modal-kicker" id="custom-modal-tag">毗尼 #01</span>
+          <h2 class="modal-title" id="custom-modal-title">设定当日修持遍数</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="custom-modal-close" aria-label="关闭弹窗">✕</button>
+      </div>
+
+      <p class="modal-occasion" id="custom-modal-occasion"></p>
+
+      <div class="preset-chips" id="custom-preset-chips" role="group" aria-label="常用遍数预设">
+        <button type="button" class="preset-chip" data-preset="0">0（清零）</button>
+        <button type="button" class="preset-chip" data-preset="1">1 遍</button>
+        <button type="button" class="preset-chip" data-preset="3">3 遍</button>
+        <button type="button" class="preset-chip" data-preset="7">7 遍</button>
+        <button type="button" class="preset-chip" data-preset="21">21 遍</button>
+        <button type="button" class="preset-chip" data-preset="49">49 遍</button>
+        <button type="button" class="preset-chip" data-preset="108">108 遍</button>
+      </div>
+
+      <form id="custom-count-form" class="custom-count-form">
+        <label for="custom-count-input" class="input-label">自定义整数遍数（0 – 9999）：</label>
+        <div class="custom-input-row">
+          <input
+            type="number"
+            id="custom-count-input"
+            min="0"
+            max="9999"
+            step="1"
+            inputmode="numeric"
+            required
+          />
+          <button type="submit" class="primary-action-btn">保存遍数</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Full-Viewport Focused Sutra Folio ==================== -->
+  <section
+    id="focus-folio-modal"
+    class="focus-folio-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="focus-title"
+    hidden
+  >
+    <div class="focus-folio-frame">
+      <header class="focus-topbar">
+        <div class="focus-badges" id="focus-badges"></div>
+        <div class="focus-top-actions">
+          <button type="button" class="util-btn" id="focus-font-dec" aria-label="缩小字号">字 −</button>
+          <button type="button" class="util-btn" id="focus-font-inc" aria-label="放大字号">字 ＋</button>
+          <button type="button" class="util-btn" id="focus-fav-btn" aria-label="收藏切换">☆ 收藏</button>
+          <button type="button" class="ghost-btn" id="focus-close-btn">✕ 返回列表</button>
+        </div>
+      </header>
+
+      <div class="focus-scroll-body">
+        <p class="focus-occasion" id="focus-occasion"></p>
+        <h2 class="focus-title" id="focus-title"></h2>
+        <div class="focus-verse-box" id="focus-verse"></div>
+        <div class="focus-mantra-box" id="focus-mantra-wrap" hidden>
+          <span class="detail-tag">配持真言</span>
+          <p class="focus-mantra-text" id="focus-mantra"></p>
+        </div>
+        <div class="focus-notes-grid">
+          <div class="focus-note-card" id="focus-tip-card">
+            <span class="detail-tag">座下止观提示</span>
+            <p id="focus-tip"></p>
+          </div>
+          <div class="focus-note-card" id="focus-vinaya-card" hidden>
+            <span class="detail-tag">律制要略</span>
+            <p id="focus-vinaya"></p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="focus-bottombar">
+        <button type="button" class="ghost-btn" id="focus-prev-btn">◀ 上一则</button>
+        <div class="focus-counter-cluster" id="focus-counter-cluster"></div>
+        <button type="button" class="ghost-btn" id="focus-next-btn">下一则 ▶</button>
+      </footer>
+    </div>
+  </section>
+
+  <!-- Subtle Status Toast -->
+  <div id="toast-banner" class="toast-banner" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

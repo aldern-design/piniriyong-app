@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "毗尼日用修行 · 座下历缘对境日常偈咒修持",
+  "short_name": "毗尼日用",
+  "description": "《毗尼日用切要》50则与《华严经·净行品》141愿日常修持记录、难度分级与近7天/月/年统计报告。",
+  "lang": "zh-Hans",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f2e7",
+  "theme_color": "#3a2d24",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
